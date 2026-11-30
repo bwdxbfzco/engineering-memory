@@ -3,6 +3,7 @@
 # (its CLAUDE.md, or an ADR/feature/bug/lesson doc that names it). Otherwise ask Claude once
 # to update docs or state that none are needed. No-op in repos that have not adopted the standard.
 input=$(cat)
+[ "$EM_AUTO_RUN" = "1" ] && exit 0   # headless handoff run started by session-end.sh
 
 # Loop guard: only nudge once per stop.
 if command -v jq >/dev/null 2>&1; then

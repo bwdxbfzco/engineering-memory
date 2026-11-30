@@ -48,10 +48,37 @@ echo "$out" | grep -q 'not in INDEX' || ok "3c INDEX matches files (no false pos
 
 # 4. session-end marker, then surfaced and cleared at next session start
 git checkout -q . ; echo "x=4" >> modA/code.py
-echo '{}' | bash "$here/scripts/session-end.sh" 2>/dev/null
+echo '{}' | EM_AUTO_HANDOFF=0 bash "$here/scripts/session-end.sh" 2>/dev/null
 [ -f .git/em-handoff-pending ] && ok "4a session-end leaves marker (code, no handoff)" || bad "4a marker missing"
 start_out=$(bash "$here/scripts/session-start.sh"); echo "$start_out" | grep -q 'no handoff note' && [ ! -f .git/em-handoff-pending ] && ok "4b session-start surfaces and clears it" || bad "4b not surfaced"
 echo "# h" > docs/sessions/2026-11-30-x.md
-echo '{}' | bash "$here/scripts/session-end.sh" 2>/dev/null
+echo '{}' | EM_AUTO_HANDOFF=0 bash "$here/scripts/session-end.sh" 2>/dev/null
 [ ! -f .git/em-handoff-pending ] && ok "4c no marker when a handoff was written" || bad "4c unexpected marker"
+
+# 5. auto handoff via headless claude (stubbed so the test costs nothing)
+rm -f docs/sessions/2026-11-30-x.md; mkdir -p "$t/bin"
+cat > "$t/bin/claude" <<'STUB'
+#!/usr/bin/env bash
+echo "EM_AUTO_RUN=$EM_AUTO_RUN ARGS=$*" > "$STUB_OUT"
+exit "${STUB_EXIT:-0}"
+STUB
+chmod +x "$t/bin/claude"; export STUB_OUT="$t/stub.out"
+waitfor() { i=0; while [ $i -lt 30 ] && [ ! -e "$1" ]; do sleep 0.1; i=$((i+1)); done; [ -e "$1" ]; }
+run_end() { echo '{"session_id":"abc123"}' | PATH="$t/bin:$PATH" bash "$here/scripts/session-end.sh" 2>/dev/null; }
+
+rm -f "$STUB_OUT" .git/em-handoff-pending; run_end
+waitfor "$STUB_OUT" && grep -q -e '--resume abc123' "$STUB_OUT" && grep -q 'EM_AUTO_RUN=1' "$STUB_OUT" && grep -q 'reflect-pending.md' "$STUB_OUT" && ok "5a session-end starts headless claude (resume, guard env, reflect-pending)" || bad "5a headless launch"
+sleep 0.5; [ ! -f .git/em-handoff-pending ] && ok "5b no marker when the headless run succeeds" || bad "5b unexpected marker"
+
+rm -f "$STUB_OUT"; STUB_EXIT=1 run_end; sleep 1
+[ -f .git/em-handoff-pending ] && ok "5c failed headless run falls back to the marker" || bad "5c fallback marker missing"
+rm -f .git/em-handoff-pending "$STUB_OUT"
+echo '{"session_id":"abc123"}' | EM_AUTO_RUN=1 PATH="$t/bin:$PATH" bash "$here/scripts/session-end.sh" 2>/dev/null; sleep 0.5
+[ ! -e "$STUB_OUT" ] && [ ! -f .git/em-handoff-pending ] && ok "5d recursion guard: nothing runs inside the headless run" || bad "5d recursion guard"
+[ -z "$(echo '{}' | EM_AUTO_RUN=1 bash "$here/scripts/doc-check.sh")" ] && ok "5e Stop hook is silent inside the headless run" || bad "5e stop hook not guarded"
+
+printf '## 2026-11-30\n1. [Proposed] Known trap: modA, check nulls\n' > docs/sessions/reflect-pending.md
+echo "# h" > docs/sessions/2026-11-29-real.md; sleep 1; touch docs/sessions/reflect-pending.md
+out=$(bash "$here/scripts/session-start.sh")
+echo "$out" | grep -q 'PENDING LESSON PROPOSALS' && echo "$out" | grep -q 'Latest session handoff: docs/sessions/2026-11-29-real.md' && ok "5f session-start shows pending proposals, not as the handoff" || bad "5f pending proposals display"
 exit $fail
