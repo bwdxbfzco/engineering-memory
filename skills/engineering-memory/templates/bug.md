@@ -1,5 +1,6 @@
 # BUG-NNNN: <Short title>
 
+Status: open | fixed
 Date: YYYY-MM-DD · Module: <module> · Severity: low | medium | high · Fix commit: <sha>
 
 - Symptom: what the user or system saw.

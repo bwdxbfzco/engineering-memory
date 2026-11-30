@@ -23,19 +23,22 @@ Set up this repo to the Engineering Memory Standard. Work in phases and STOP for
 ## Phase 2 — Report and propose (no changes)
 - Current state of CLAUDE.md files and docs: missing, stale, contradictory, too long.
 - Iteration timeline per module (v1 → v2 → …) with commit refs; dead code; suspicious patches; past mistakes.
-- Proposed root CLAUDE.md (include templates/root-claude-rules.md), module CLAUDE.md files, docs/ structure per STANDARD.md, git tags for iteration boundaries.
+- Proposed root CLAUDE.md (include templates/root-claude-rules.md), module CLAUDE.md files, the core docs/ structure per STANDARD.md (ADR, feature, bug, lesson, sessions, INDEX.md), git tags for iteration boundaries.
+- List optional doc types (algorithm, design, incident, runbook, glossary, architecture/boards, todo-debt) you found evidence for, as suggestions only. Do not create them unless I ask.
 - List every "Reason unknown" item. Then STOP.
 
 ## Phase 3 — Implement (after approval)
 - Branch `chore/project-memory`.
 - NEVER delete existing information: move it, park anything uncertain under "## To review", and show what moved where.
-- Copy STANDARD.md to docs/ENGINEERING-STANDARD.md. Create every docs/ folder with its template.md (from templates/) and a README.md index where useful.
-- Backfill: ADRs per major decision (old ones marked Superseded), feature docs with Evolution tables, algorithm docs for non-trivial logic, bug records for significant past fixes, lessons for past corrections, glossary, architecture overview with Mermaid diagrams. Create docs/architecture/boards/ (with template.md from templates/board.md); convert any existing .tldr/.tldraw files you find into boards with .md summaries. Do not draw new tldraw boards during bootstrap unless I ask; offer /engineering-memory:diagram for key flows. Evidence only; unknown reasons → "Reason unknown, confirm with team".
+- Copy STANDARD.md to docs/ENGINEERING-STANDARD.md. Create the core docs/ folders only (adr, features, bugs, lessons, sessions), each with its template.md (from templates/) and a README.md index where useful. Do NOT create optional folders (algorithms, design, incidents, runbooks, glossary, architecture/boards, todo-debt) unless I approved a specific one in Phase 2.
+- Backfill the core types: ADRs per major decision (old ones marked Superseded), feature docs with Evolution tables, bug records for significant past fixes, lessons for past corrections. Put module and status on every doc (templates have the fields). Evidence only; unknown reasons → "Reason unknown, confirm with team".
+- Generate docs/INDEX.md from templates/index.md: one row per ADR, feature, bug and lesson created, with id, title, module, status, path.
+- If I approved existing .tldr/.tldraw files to be converted, move them into docs/architecture/boards/ with .md summaries (templates/board.md). Do not draw new boards; offer /engineering-memory:diagram for key flows.
 - Write root CLAUDE.md (under ~150 lines) and module CLAUDE.md files (templates/module-claude.md).
-- Create docs/todo-debt.md listing dead code and deferred cleanups. Do NOT remove code yet.
+- Dead code and deferred cleanups: list them in the Phase 2 report. Create docs/todo-debt.md only if I approved it. Do NOT remove code yet.
 - Create approved git tags.
 
 ## Phase 4 — Verify
 - Simulate a bug fix and a past-iteration question; show which files you would read first.
 - Confirm the plugin Stop hook fires once on code-without-docs, then allows.
-- Commit: `docs(memory): adopt engineering memory standard`. Summarise what was created and list "Reason unknown" items for me to confirm.
+- Run the plugin's `scripts/audit.sh` and fix anything it reports about the new docs. Commit: `docs(memory): adopt engineering memory standard`. Summarise what was created and list "Reason unknown" items for me to confirm.

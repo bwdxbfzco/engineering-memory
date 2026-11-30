@@ -15,14 +15,14 @@ Every project keeps its memory in the repository, as plain Markdown next to the 
 
 ## 2. Practices this standard adopts
 
-| Practice | Origin | Adopted as |
+| Practice | Origin | Adopted as (core unless marked optional) |
 |---|---|---|
-| Design docs / RFCs | Google, Uber, Rust | docs/design/ |
+| Design docs / RFCs | Google, Uber, Rust | docs/design/ (optional) |
 | Architecture Decision Records | Michael Nygard; ThoughtWorks | docs/adr/ |
-| Blameless postmortems | Google SRE | docs/incidents/ |
+| Blameless postmortems | Google SRE | docs/incidents/ (optional) |
 | Bug root-cause records | High-reliability teams | docs/bugs/ |
-| Runbooks | SRE / ops | docs/runbooks/ |
-| C4 architecture diagrams | Simon Brown | docs/architecture/ |
+| Runbooks | SRE / ops | docs/runbooks/ (optional) |
+| C4 architecture diagrams | Simon Brown | docs/architecture/ (optional) |
 | Conventional Commits + changelog | Open source, semver | commit convention, CHANGELOG.md |
 | Code ownership | CODEOWNERS | CODEOWNERS |
 | Docs-as-code | Large engineering orgs | everything in repo, checked in CI |
@@ -32,42 +32,50 @@ Every project keeps its memory in the repository, as plain Markdown next to the 
 
 ```text
 CLAUDE.md                     # lean root context: purpose, map, rules, pointers
-CODEOWNERS
-CHANGELOG.md
 <module>/CLAUDE.md            # design, Invariants, Known traps
 docs/
-  README.md                   # map of all docs
+  INDEX.md                    # one row per ADR, feature, bug, lesson (read first)
   ENGINEERING-STANDARD.md     # this file
-  glossary.md
-  architecture/               # overview.md with Mermaid diagrams
-    boards/                   # <slug>.tldr + <slug>.svg + <slug>.md summary
-  features/<feature>.md       # how it works + Evolution table
-  algorithms/<name>.md
   adr/                        # NNNN-title.md, README.md index, template.md
-  design/
+  features/<feature>.md       # how it works + Evolution table
   bugs/
   lessons/
-  incidents/
-  runbooks/
-  sessions/
-  todo-debt.md
+  sessions/                   # handoff notes
 ```
+
+Core types (above) are created by bootstrap. Optional types are created only when first needed, never during bootstrap:
+
+```text
+CODEOWNERS, CHANGELOG.md      # optional, recommended
+docs/
+  glossary.md                 # when domain terms keep being misread
+  architecture/               # overview.md with Mermaid diagrams (when a diagram is asked for)
+    boards/                   # <slug>.tldr + <slug>.svg + <slug>.md summary
+  algorithms/<name>.md        # when logic is too subtle for the feature doc
+  design/                     # large changes, before ADRs
+  incidents/                  # production postmortems
+  runbooks/                   # deploy, rollback, recovery
+  todo-debt.md                # accepted shortcuts and deferred cleanups
+```
+
+### INDEX.md
+`docs/INDEX.md` has one row per ADR, feature, bug and lesson: id, title, module, status, path. Claude reads it first and opens only matching files, so lookup stays fast as docs grow. Every command that creates one of these docs adds its row. `scripts/audit.sh` checks the index against the files.
 
 ## 4. Lifecycle — what gets written when
 
 | Event | Read first | Write / update | Same commit |
 |---|---|---|---|
-| Large feature | glossary, architecture, ADRs | design doc → ADR(s), feature doc, module CLAUDE.md | tests, feature doc |
-| Small feature | module CLAUDE.md, feature doc | Evolution row | tests |
+| Large feature | INDEX, ADRs (glossary, architecture if present) | ADR(s), feature doc, module CLAUDE.md; design doc if the change is large (optional) | tests, feature doc |
+| Small feature | INDEX, module CLAUDE.md, feature doc | Evolution row | tests |
 | Change to existing logic | Evolution, ADRs | new ADR; old one Superseded; Evolution row; remove/flag old code | tests updated |
-| Non-trivial algorithm | glossary, feature doc | algorithms/<name>.md | edge-case tests |
-| Bug fix | traps, bugs, lessons, ADRs, git log -p | bugs/NNNN | failing→passing test |
-| Mistake found | lessons | lessons/NNNN + Known traps line | correcting change |
-| Production incident | runbooks | incidents/ postmortem | — |
-| Shortcut accepted | — | todo-debt.md | — |
+| Non-trivial algorithm (optional doc) | feature doc | algorithms/<name>.md, only if the feature doc cannot hold it | edge-case tests |
+| Bug fix | INDEX, traps, bugs, lessons, ADRs, git log -p | bugs/NNNN + INDEX row | failing→passing test |
+| Mistake found (or end of session: /reflect) | lessons | lessons/NNNN + INDEX row + Known traps line | correcting change |
+| Production incident (optional docs) | runbooks | incidents/ postmortem | — |
+| Shortcut accepted | — | todo-debt.md (create if absent) | — |
 | Release | CHANGELOG | CHANGELOG entry, git tag | — |
 | Session ends mid-task | — | sessions/ handoff | — |
-| Architecture or flow changes | architecture/, boards/*.md | Mermaid diagram; redraw affected boards (/diagram) | — |
+| Architecture or flow changes (if architecture/ exists) | architecture/, boards/*.md | Mermaid diagram; redraw affected boards (/diagram) | — |
 | Board edited by a person | the board | its .md summary and the Mermaid diagram | — |
 
 ### Debugging protocol
@@ -89,9 +97,10 @@ A workaround is allowed only with an ADR or todo-debt entry explaining why the r
 ## 5. Claude Code integration
 
 - **Layer 1 — CLAUDE.md:** root file under ~150 lines with the mandatory rules block (templates/root-claude-rules.md); a module CLAUDE.md per major folder.
-- **Layer 2 — commands:** /engineering-memory:bootstrap, :debug, :decide, :feature-history, :lesson, :handoff, :audit-docs, :diagram.
-- **Layer 3 — hooks:** Stop hook blocks "done" once when code changed without doc updates; SessionStart hook shows the latest handoff note. Both are no-ops in repos without docs/adr/.
-- **Habits:** plan mode for investigation; /handoff before /compact; subagents for wide searches.
+- **Layer 2 — commands:** /engineering-memory:bootstrap, :debug, :decide, :feature-history, :lesson, :handoff, :audit-docs, :diagram, :recall, :reflect.
+- **Layer 3 — hooks:** Stop hook blocks "done" once when code in a module changed without a doc for that same module (its CLAUDE.md, or a feature, bug or lesson doc that names it); SessionStart hook shows the latest handoff note. Both are no-ops in repos without docs/adr/.
+- **Habits:** plan mode for investigation; /handoff before /compact; /reflect at session end; subagents for wide searches.
+- **Cost:** run on Sonnet by default; bootstrap subagents for wide searches use a cheap, fast model (Haiku); use Opus only after Sonnet has failed the same task.
 
 ## 6. Governance
 
@@ -99,11 +108,11 @@ A workaround is allowed only with an ADR or todo-debt entry explaining why the r
 |---|---|
 | PR checkbox: docs updated or "not needed because…" | every PR |
 | Commit convention `<type>(<module>): <what> — <why> [ADR-NNNN]` | every commit |
-| CI: unique ADR/bug numbers, links resolve, Superseded ADRs name successor | every PR |
+| CI: `scripts/audit.sh` (unique ADR numbers, links resolve, Superseded ADRs name successor, INDEX matches files) | every PR |
 | CODEOWNERS review for module and its docs | every PR |
-| /engineering-memory:audit-docs | monthly |
+| /engineering-memory:audit-docs (runs audit.sh, then judgment checks) | monthly |
 | Trim CLAUDE.md files | quarterly |
-| Review todo-debt.md | quarterly |
+| Review todo-debt.md (if present) | quarterly |
 | Tag each major logic iteration (`billing-v2`) | each major change |
 | Runbook drill | quarterly |
 
