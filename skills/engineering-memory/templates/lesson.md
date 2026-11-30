@@ -1,5 +1,6 @@
 # LESSON-NNNN: <Short title>
 
+Status: active | superseded
 Date: YYYY-MM-DD · Module: <module> · Found by: Claude | reviewer | test | production · Commits: <sha>
 
 - What was wrong: the incorrect logic or assumption.
