@@ -12,7 +12,7 @@ Inspired by cursor/plugins pstack (MIT), for the recall and reflect ideas.
 | Standard | skills/engineering-memory/STANDARD.md | Full standard; copied to docs/ENGINEERING-STANDARD.md on bootstrap |
 | Templates | skills/engineering-memory/templates/ | Core: ADR, feature, bug, lesson, session, index, module CLAUDE.md, root rules. Optional: algorithm, design, incident, runbook, board, todo-debt |
 | Commands | commands/ | /engineering-memory:bootstrap, :debug, :decide, :feature-history, :lesson, :handoff, :audit-docs, :diagram, :recall, :reflect |
-| Hooks | hooks/hooks.json + scripts/ | Stop: blocks "done" once if a module's code changed without a doc for that module. SessionStart: shows latest handoff. Both do nothing in repos without docs/adr/ |
+| Hooks | hooks/hooks.json + scripts/ | Stop: blocks "done" once if a module's code changed without a doc for that module. SessionStart: shows latest handoff, and flags a previous session that ended with code changes but no handoff. SessionEnd: records that flag (it cannot make Claude write docs once the session is closing). All do nothing in repos without docs/adr/ |
 | Audit | scripts/audit.sh | Read-only check: broken links, ADR numbering, Superseded ADRs, stale feature docs, INDEX.md vs files |
 
 ## Core vs optional docs
@@ -89,7 +89,7 @@ Exports use `npx @kitschpatrol/tldraw-cli ... --local` (needs Node). Never drop 
 
 ## Changelog
 
-- **1.2.0**: 4 core doc types, rest optional; module-aware Stop hook; `docs/INDEX.md`; `scripts/audit.sh`; new `/recall` and `/reflect`; cost rule.
+- **1.2.0**: session-end reminder (marker surfaced next session); 4 core doc types, rest optional; module-aware Stop hook; `docs/INDEX.md`; `scripts/audit.sh`; new `/recall` and `/reflect`; cost rule.
 - **1.1.0**: `/diagram` command and board template.
 - **1.0.0**: initial release.
 
