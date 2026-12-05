@@ -105,4 +105,84 @@ ln -s "$t/modA/CLAUDE.md" docs/sessions/link.md
 [ "$(g NotebookEdit notebook_path "$t/x.ipynb")" = 2 ] && [ "$(g mcp__github__create_or_update_file path x)" = 2 ] && ok "6g guard blocks other tools and MCP" || bad "6g"
 [ "$(jq -nc '{tool_name:"Write",tool_input:{file_path:"/etc/x"}}' | bash "$here/scripts/auto-guard.sh" >/dev/null 2>&1; echo $?)" = 0 ] && ok "6h guard is inert outside the headless run" || bad "6h"
 rm -f docs/sessions/link.md
+
+# ---------- v1.3: commit gate, push reminder, ADR prompts, bootstrap offer, daily-docs audit ----------
+r=$(mktemp -d); trap 'rm -rf "$t" "$r"' EXIT
+cd "$r" && git init -q . && git config user.email t@t && git config user.name t
+mkdir -p docs/adr docs/sessions app && touch docs/adr/.keep docs/sessions/.keep && echo "# app" > app/CLAUDE.md && echo "a=1" > app/main.py
+git add -A && git commit -qm base
+today=$(date +%F)
+gate() { jq -nc --arg c "$1" --arg cwd "$r" '{tool_name:"Bash",cwd:$cwd,tool_input:{command:$c}}' | bash "$here/scripts/commit-gate.sh" 2>/dev/null; echo $?; }
+reset_r() { git reset -q; git checkout -q .; git clean -qfd -e .engineering-memory.json; }
+
+echo "a=2" >> app/main.py; git add app/main.py
+[ "$(gate 'git commit -m "feat(app): new thing"')" = 2 ] && ok "7a commit gate blocks code commit without today's changelog" || bad "7a"
+mkdir -p docs/CHANGES docs/release-notes; echo "# Changes" > "docs/CHANGES/$today.md"; git add docs/CHANGES
+[ "$(gate 'git commit -m "feat(app): new thing"')" = 2 ] && ok "7b feat commit still needs release notes" || bad "7b"
+[ "$(gate 'git commit -m "refactor(app): tidy"')" = 0 ] && ok "7c refactor commit needs only the changelog" || bad "7c"
+echo "# RN" > "docs/release-notes/$today.md"; git add docs/release-notes
+[ "$(gate 'git commit -m "feat(app): new thing"')" = 0 ] && ok "7d passes with changelog + release notes staged" || bad "7d"
+reset_r; echo "a=3" >> app/main.py; git add app/main.py
+[ "$(gate 'git commit -m "fix: x [skip changelog]"')" = 0 ] && ok "7e [skip changelog] passes" || bad "7e"
+[ "$(gate 'ls -la')" = 0 ] && [ "$(gate 'git log --oneline')" = 0 ] && ok "7f other commands pass" || bad "7f"
+mkdir -p docs/CHANGES docs/release-notes; echo x > "docs/CHANGES/$today.md"; echo x > "docs/release-notes/$today.md"
+[ "$(gate 'git add -A && git commit -m "feat: y"')" = 0 ] && ok "7g 'git add && git commit' counts files it will stage" || bad "7g"
+[ "$(gate "git commit -F - <<'EOF'
+feat(app): heredoc message
+EOF")" = 2 ] && ok "7h heredoc message parsed; unstaged docs do not count" || bad "7h"
+reset_r; echo "a=4" >> app/main.py; git add app/main.py
+echo '{"enforceChangelog": false, "enforceReleaseNotes": false}' > .engineering-memory.json
+[ "$(gate 'git commit -m "feat: z"')" = 0 ] && ok "7i config can turn enforcement off" || bad "7i"
+rm -f .engineering-memory.json
+printf 'feat: z\n' > "$r/msg"; bash "$here/scripts/changelog-check.sh" "$r/msg" 2>/dev/null
+[ $? = 1 ] && ok "7j changelog-check.sh works as a git commit-msg hook" || bad "7j"
+rm -f "$r/msg"; reset_r; echo "doc" >> app/CLAUDE.md; git add app/CLAUDE.md
+[ "$(gate 'git commit -m "docs: x"')" = 0 ] && ok "7k docs-only commit passes" || bad "7k"
+reset_r
+
+# 8. push reminder
+push() { jq -nc --arg c "$1" --arg cwd "$r" '{tool_name:"Bash",cwd:$cwd,tool_input:{command:$c}}' | bash "$here/scripts/push-reminder.sh"; }
+echo "a=5" >> app/main.py; git commit -qam "fix: thing [skip changelog]"
+push 'git push origin HEAD' | grep -q 'additionalContext' && ok "8a push without handoff -> reminder" || bad "8a"
+echo "# h" > "docs/sessions/$today-x.md"; git add docs/sessions; git commit -qm "docs: handoff"
+[ -z "$(push 'git push')" ] && ok "8b push with handoff in last commit -> silent" || bad "8b"
+[ -z "$(push 'git status')" ] && ok "8c non-push command -> silent" || bad "8c"
+
+# 9. ADR prompt on likely decisions
+echo '{"dependencies":{}}' > package.json; echo "doc" >> app/CLAUDE.md
+echo '{}' | bash "$here/scripts/doc-check.sh" | grep -q 'Possible design decision' && ok "9a dependency manifest change prompts for an ADR" || bad "9a"
+echo "# ADR-0001: deps" > docs/adr/0001-deps.md
+[ -z "$(echo '{}' | bash "$here/scripts/doc-check.sh")" ] && ok "9b no prompt when an ADR is written" || bad "9b"
+echo '{"adrPrompts": false}' > .engineering-memory.json; rm docs/adr/0001-deps.md
+echo '{}' | bash "$here/scripts/doc-check.sh" | grep -q 'Possible design decision' && bad "9c" || ok "9c adrPrompts:false disables it"
+rm -f package.json .engineering-memory.json; git checkout -q .
+
+# 10. bootstrap offer in a repo that has not adopted the standard
+n2=$(mktemp -d); (cd "$n2" && git init -q . && \
+  o1=$(bash "$here/scripts/session-start.sh") && o2=$(bash "$here/scripts/session-start.sh") && \
+  echo "$o1" | grep -q 'bootstrap' && [ -z "$o2" ]) && ok "10a bootstrap offered once per clone" || bad "10a"
+(cd "$n2" && rm -f .git/em-bootstrap-offered && echo '{"offerBootstrap": false}' > .engineering-memory.json && \
+  [ -z "$(bash "$here/scripts/session-start.sh")" ]) && ok "10b offerBootstrap:false silences it" || bad "10b"
+rm -rf "$n2"
+
+# 11. audit: days with code commits need a CHANGES file (from adoption on); release notes lint
+mkdir -p docs/CHANGES docs/release-notes
+echo "# c" > docs/CHANGES/2026-01-01.md; git add -A
+GIT_AUTHOR_DATE=2026-01-01T12:00:00 GIT_COMMITTER_DATE=2026-01-01T12:00:00 git commit -qm "docs: adopt changelog"
+echo "a=6" >> app/main.py
+GIT_AUTHOR_DATE=2026-01-02T12:00:00 GIT_COMMITTER_DATE=2026-01-02T12:00:00 git commit -qam "fix: no changelog"
+echo "a=7" >> app/main.py; echo "# c" > docs/CHANGES/2026-01-03.md; git add -A
+GIT_AUTHOR_DATE=2026-01-03T12:00:00 GIT_COMMITTER_DATE=2026-01-03T12:00:00 git commit -qm "fix: with changelog"
+printf '# Release Notes\n\n## Fixes\n- Fixed `calcTotal()` in src/billing/total.ts (a1b2c3d)\n- Exports are faster.\n' > docs/release-notes/2026-01-03.md
+out=$(bash "$here/scripts/audit.sh" .)
+echo "$out" | grep -q 'on 2026-01-02 but docs/CHANGES/2026-01-02.md' && ok "11a audit flags a day with code commits and no changelog" || bad "11a"
+echo "$out" | grep -q 'on 2026-01-03' && bad "11b" || ok "11b audit accepts a day that has its changelog"
+echo "$out" | grep -q 'internal detail in release notes: docs/release-notes/2026-01-03.md:4' && ! echo "$out" | grep -q '2026-01-03.md:5' \
+  && ok "11c audit flags code/paths/hashes in release notes, not plain lines" || bad "11c"
+
+# 12. auto handoff can be turned on from the repo config
+echo '{"autoHandoff": true}' > .engineering-memory.json; echo "a=8" >> app/main.py; rm -f "$STUB_OUT"
+echo '{"session_id":"cfg1"}' | PATH="$t/bin:$PATH" bash "$here/scripts/session-end.sh" 2>/dev/null
+waitfor "$STUB_OUT" && grep -q -e '--resume cfg1' "$STUB_OUT" && ok "12a autoHandoff:true in .engineering-memory.json starts the headless run" || bad "12a"
+sleep 0.5; rm -f .engineering-memory.json; git checkout -q .
 exit $fail

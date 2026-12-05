@@ -22,6 +22,10 @@ Full standard: `STANDARD.md` in this skill folder. Templates: `templates/` in th
 | docs/bugs/NNNN-*.md | Root-cause records with regression test path |
 | docs/lessons/NNNN-*.md | Mistakes in logic/approach and their prevention rule |
 | docs/sessions/ | Handoff notes between sessions |
+| docs/CHANGES/YYYY-MM-DD.md | Developer changelog per day: Keep a Changelog categories, file + function + ~lines, links to ADR/bug |
+| docs/release-notes/YYYY-MM-DD.md | End-user release notes per day (plain language), plus v<version>.md at release |
+| CHANGELOG.md | Versioned rollup made by /engineering-memory:release |
+| .engineering-memory.json | Per-repo settings: enforcement, effort estimate, versioning, prompts |
 
 **Optional — create only when first needed, never during bootstrap:**
 
@@ -94,6 +98,9 @@ When you (or a reviewer or a test) find that earlier logic or approach was wrong
 - Never invent a reason. Write "Reason unknown, confirm with team".
 - Docs ship in the same commit as the code.
 - Commit format: `<type>(<module>): <what> — <why> [ADR-NNNN]`.
+- Every commit that changes code also appends today's `docs/CHANGES/YYYY-MM-DD.md` (/engineering-memory:changelog) and, for user-visible changes, `docs/release-notes/YYYY-MM-DD.md` (/engineering-memory:release-notes). The PreToolUse commit gate blocks a commit without them. Internal-only commits use refactor/chore/test/ci/build/style/docs types and need only the changelog. `[skip changelog]` is for commits with truly nothing to record.
+- Releases: /engineering-memory:release rolls the daily files into CHANGELOG.md and `docs/release-notes/v<version>.md`. The boundary is the `released-through` marker in CHANGELOG.md, so tags are optional.
+- After pushing a batch of work, write or update today's session handoff. The push hook reminds you.
 - Before saying done, list which docs you updated, or state "no doc update needed" with the reason.
 - Before ending or compacting a long session, write docs/sessions/YYYY-MM-DD-<topic>.md (templates/session.md).
 

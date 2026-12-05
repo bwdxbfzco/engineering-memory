@@ -12,7 +12,8 @@ cd "$root" || exit 0
 [ -d docs/adr ] || exit 0
 
 changed=$( { git diff --name-only HEAD 2>/dev/null; git ls-files --others --exclude-standard 2>/dev/null; } | sort -u)
-code=$(printf '%s\n' "$changed" | grep -vE '(^docs/|\.md$|^\.claude/|^\.github/|(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|go\.sum)$)' | grep -v '^$')
+. "$(cd "$(dirname "$0")" && pwd)/lib.sh"
+code=$(printf '%s\n' "$changed" | grep -vE "$EM_NOT_CODE" | grep -v '^$')
 [ -z "$code" ] && exit 0
 printf '%s\n' "$changed" | grep -E '^docs/sessions/.*\.md$' | grep -qv 'reflect-pending\.md' && exit 0   # a handoff was written
 
@@ -23,7 +24,8 @@ if command -v jq >/dev/null 2>&1; then sid=$(printf '%s' "$input" | jq -r '.sess
 else sid=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'); fi
 
 here=$(cd "$(dirname "$0")" && pwd)
-if [ "$EM_AUTO_HANDOFF" = "1" ] && [ -n "$sid" ] && command -v claude >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+auto=${EM_AUTO_HANDOFF:-$(em_cfg autoHandoff false)}   # env overrides the repo config
+if em_on "$auto" &&[ -n "$sid" ] && command -v claude >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
   tpl="$(dirname "$here")/skills/engineering-memory/templates"
   mkdir -p docs/sessions
   # The guard hook is passed directly so it applies regardless of plugin or user settings.

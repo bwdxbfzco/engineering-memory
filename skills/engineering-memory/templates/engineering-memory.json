@@ -1,0 +1,10 @@
+{
+  "enforceChangelog": true,
+  "enforceReleaseNotes": true,
+  "effortEstimate": false,
+  "versioning": "auto",
+  "adrPrompts": true,
+  "handoffReminder": true,
+  "autoHandoff": false,
+  "offerBootstrap": true
+}

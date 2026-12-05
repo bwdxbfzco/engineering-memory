@@ -1,0 +1,16 @@
+# Copy to .github/workflows/engineering-memory.yml, and the plugin's scripts/audit.sh to
+# .github/scripts/em-audit.sh. Fails the PR when the engineering-memory audit has findings:
+# a day with code commits but no docs/CHANGES file, internal details in release notes,
+# broken doc links, ADR numbering, INDEX.md drift, stale feature docs.
+name: engineering-memory
+on:
+  pull_request:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the audit reads history
+      - name: Engineering memory audit
+        run: bash .github/scripts/em-audit.sh

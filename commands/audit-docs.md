@@ -5,7 +5,7 @@ description: Audit the project memory for gaps, stale docs and missing records, 
 Plugin files: the standard and templates are in `${CLAUDE_PLUGIN_ROOT}/skills/engineering-memory/` (STANDARD.md and templates/). If that path does not resolve, locate them with: `find ~/.claude/plugins -type d -path "*engineering-memory/templates" 2>/dev/null | head -1`.
 
 First run the mechanical checks and show me the output verbatim:
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/audit.sh"` (it is read-only; it reports broken links, ADR number gaps/duplicates, Superseded ADRs with no successor, stale feature docs, and INDEX.md entries without files or files missing from the index).
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/audit.sh"` (it is read-only; it reports broken links, ADR number gaps/duplicates, Superseded ADRs with no successor, stale feature docs, INDEX.md entries without files or files missing from the index, days with code commits but no docs/CHANGES/<date>.md, and release notes that leak hashes, code, function names or file paths).
 
 Then audit the rest against the Engineering Memory Standard and report (do not change anything until I approve):
 1. Modules without a CLAUDE.md, or whose CLAUDE.md is over ~150 lines or older than recent code changes (compare `git log -1` dates).

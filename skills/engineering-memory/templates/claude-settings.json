@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "engineering-memory-marketplace": {
+      "source": { "source": "github", "repo": "<org>/engineering-memory" }
+    }
+  },
+  "enabledPlugins": {
+    "engineering-memory@engineering-memory-marketplace": true
+  }
+}
