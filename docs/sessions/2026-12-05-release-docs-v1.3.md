@@ -36,7 +36,7 @@ Add industry-standard per-day release notes (`docs/release-notes/YYYY-MM-DD.md`)
 
 ## Next steps
 1. Review and merge PR #2.
-2. Live test: load the branch with `claude --plugin-dir` on a scratch clone and check that a real `git commit` by Claude is blocked and then passes after `/changelog` and `/release-notes`. The tests only feed the hook JSON on stdin; they don't run a real Claude session.
+2. ~~Live test~~ Done 2026-12-05 (`claude -p --plugin-dir`, Sonnet, scratch repo): the first commit was blocked by the gate; Claude wrote the CHANGES file and release notes from the templates, plus a handoff unprompted; the retried commit passed with all of them in it.
 3. After merging: tag `v1.3.0`, run `/plugin marketplace update engineering-memory-marketplace`, and run `/engineering-memory:bootstrap` (upgrade mode) in repos already on v1.2.
 
 ## Open questions
