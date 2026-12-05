@@ -25,6 +25,11 @@ Set up this repo to the Engineering Memory Standard. Work in phases and STOP for
 - Iteration timeline per module (v1 → v2 → …) with commit refs; dead code; suspicious patches; past mistakes.
 - Proposed root CLAUDE.md (include templates/root-claude-rules.md), module CLAUDE.md files, the core docs/ structure per STANDARD.md (ADR, feature, bug, lesson, sessions, INDEX.md), git tags for iteration boundaries.
 - List optional doc types (algorithm, design, incident, runbook, glossary, architecture/boards, todo-debt) you found evidence for, as suggestions only. Do not create them unless I ask.
+- Release docs and enforcement — ask me each of these as a question:
+  1. Effort estimates in release notes (`"effortEstimate"`), and the versioning scheme: semver if the repo has a manifest version or version tags, else calver, or none.
+  2. Enable the plugin for every teammate through `.claude/settings.json`? Needs the marketplace's GitHub `owner/repo`.
+  3. Install the git `commit-msg` hook (covers commits made without Claude)? First check for existing hooks: `git config core.hooksPath`, .husky/, lefthook, pre-commit.
+  4. Add the CI audit workflow (GitHub Actions)?
 - List every "Reason unknown" item. Then STOP.
 
 ## Phase 3 — Implement (after approval)
@@ -37,6 +42,17 @@ Set up this repo to the Engineering Memory Standard. Work in phases and STOP for
 - Write root CLAUDE.md (under ~150 lines) and module CLAUDE.md files (templates/module-claude.md).
 - Dead code and deferred cleanups: list them in the Phase 2 report. Create docs/todo-debt.md only if I approved it. Do NOT remove code yet.
 - Create approved git tags.
+- Release docs (core since v1.3):
+  - Create `docs/CHANGES/` and `docs/release-notes/`, each with `template.md` (from templates/changes-day.md and templates/release-notes-day.md) and a `README.md` index (one line per dated file, newest first).
+  - Write `.engineering-memory.json` from templates/engineering-memory.json with the answers from Phase 2.
+  - Do not backfill past days. The daily changelog starts today: write today's `docs/CHANGES/<today>.md` describing this adoption commit.
+- Team enablement, only for what I approved:
+  - **Plugin for everyone:** merge templates/claude-settings.json into `.claude/settings.json`, keeping existing keys and putting the real `owner/repo` in place of `<org>/engineering-memory`.
+  - **Git hook:** copy the plugin's `scripts/changelog-check.sh` to `.githooks/commit-msg` (chmod +x) and run `git config core.hooksPath .githooks`. Add a one-line "run `git config core.hooksPath .githooks` after cloning" note to the root CLAUDE.md and README. If another hook manager exists, call the script from it instead of changing `core.hooksPath`.
+  - **CI:** copy templates/ci-engineering-memory.yml to `.github/workflows/engineering-memory.yml` and the plugin's `scripts/audit.sh` to `.github/scripts/em-audit.sh`.
+
+## Upgrade mode (repo already has docs/adr/)
+If the standard is already adopted, skip Phases 1–3. Ask only the Phase 2 "Release docs and enforcement" questions, then do the "Release docs" and "Team enablement" steps above, and Phase 4's audit.
 
 ## Phase 4 — Verify
 - Simulate a bug fix and a past-iteration question; show which files you would read first.

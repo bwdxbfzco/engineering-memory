@@ -80,5 +80,39 @@ else
 fi
 [ $n -eq $b ] && echo "  ok"
 
+section "Daily changelog (docs/CHANGES/YYYY-MM-DD.md for every day with code commits)"
+b=$n
+not_code='(^docs/|\.md$|^\.claude/|^\.github/|^\.githooks/|^\.engineering-memory\.json$|(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|go\.sum|Cargo\.lock|poetry\.lock|Gemfile\.lock|composer\.lock)$)'
+# Only days since the changelog was adopted (first commit adding a docs/CHANGES file).
+# Dates are each commit's own local date (format:, not format-local:), the same day the author saw.
+start=$(git log --diff-filter=A --format=%cd --date=format:%F -- docs/CHANGES 2>/dev/null | sort | head -1)
+if [ -z "$start" ]; then echo "  skipped: docs/CHANGES/ not set up (run /engineering-memory:changelog)"
+else
+  git log --first-parent --no-merges --format='%H %cd' --date=format:%F | while read -r h d; do
+    [ "$d" \< "$start" ] && continue
+    git log -1 --format=%B "$h" | grep -qi '\[skip changelog\]' && continue
+    git diff-tree --no-commit-id --name-only -r "$h" | grep -vE "$not_code" | grep -q . && echo "$d"
+  done | sort -u > "$tmp.days"
+  while IFS= read -r d; do
+    [ -f "docs/CHANGES/$d.md" ] || say "code was committed on $d but docs/CHANGES/$d.md does not exist"
+  done < "$tmp.days"
+  rm -f "$tmp.days"
+  [ $n -eq $b ] && echo "  ok"
+fi
+
+section "Release notes (plain language: no hashes, code, function names or file paths)"
+b=$n
+if [ -d docs/release-notes ]; then
+  for f in docs/release-notes/*.md; do
+    [ -f "$f" ] || continue
+    case "$f" in */README.md|*/template.md) continue ;; esac
+    grep -nE '`|(^|[^0-9A-Za-z])[0-9a-f]{7,40}([^0-9A-Za-z]|$)|[A-Za-z_][A-Za-z0-9_]*\(\)|[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+\.(js|jsx|ts|tsx|py|go|rb|java|kt|swift|rs|php|cs|sh|sql|css|scss|vue|json|ya?ml)([^A-Za-z]|$)' "$f" \
+      | grep -v '^[0-9]*:<!--' | head -5 | while IFS= read -r l; do echo "$f:$l"; done
+  done > "$tmp.rn"
+  while IFS= read -r l; do say "internal detail in release notes: $l"; done < "$tmp.rn"
+  rm -f "$tmp.rn"
+  [ $n -eq $b ] && echo "  ok"
+else echo "  skipped: docs/release-notes/ not set up"; fi
+
 printf '\n%s finding(s). This script changes nothing; fixes need approval.\n' "$n"
 [ $n -eq 0 ]

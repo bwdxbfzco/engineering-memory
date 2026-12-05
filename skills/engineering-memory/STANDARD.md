@@ -41,12 +41,34 @@ docs/
   bugs/
   lessons/
   sessions/                   # handoff notes
+  CHANGES/YYYY-MM-DD.md       # developer changelog, one file per day
+  release-notes/YYYY-MM-DD.md # end-user release notes, one file per day (+ v<version>.md per release)
+CHANGELOG.md                  # versioned rollup (Keep a Changelog), written at release
+.engineering-memory.json      # per-repo settings for hooks and release docs
 ```
+
+### Changelog and release notes
+Two audiences, two files per day, both written in the same commit as the code:
+
+| | Developer changelog | Release notes |
+|---|---|---|
+| Path | docs/CHANGES/YYYY-MM-DD.md | docs/release-notes/YYYY-MM-DD.md |
+| Reader | engineers, reviewers, Claude | end users, support, product |
+| Content | Keep a Changelog categories (⚠ Breaking, Added, Changed, Deprecated, Removed, Fixed, Security), then file → function (~lines) → what/why, linking the ADR/bug | Highlights, What's New, Improvements, Fixes, Action Required, Known Issues, in plain language |
+| Excludes | nothing that changed code | refactors, tests, CI, build; hashes, function names, paths |
+| Source | Conventional Commits + the diff | the day's changelog |
+
+- **Daily files are fragments.** `/engineering-memory:release` rolls them into `CHANGELOG.md` and `docs/release-notes/v<version>.md`. Daily files are never edited after their day, except to append.
+- **Release boundary:** the `<!-- released-through: <sha> -->` marker in CHANGELOG.md. If there is none, the last version tag; if there is no tag either, it is the first release. Tags are optional.
+- **Version:** an explicit argument, else `"versioning"` in .engineering-memory.json (semver from the manifest or last version, bumped from Conventional Commits; calver `YYYY.MM.DD`; or none).
+- **Dates:** each commit's own local date (`git log --date=format:%F`), so CI and laptops agree.
+- **Append safely:** a commit is covered if it changed that day's CHANGES file, or is at or before the file's `covered-through` footer.
+- **Estimated Effort** (optional, `"effortEstimate": true`): one total line per daily release-notes file. It is an internal metric and is dropped from versioned notes.
 
 Core types (above) are created by bootstrap. Optional types are created only when first needed, never during bootstrap:
 
 ```text
-CODEOWNERS, CHANGELOG.md      # optional, recommended
+CODEOWNERS                    # optional, recommended
 docs/
   glossary.md                 # when domain terms keep being misread
   architecture/               # overview.md with Mermaid diagrams (when a diagram is asked for)
@@ -73,7 +95,10 @@ docs/
 | Mistake found (or end of session: /reflect) | lessons | lessons/NNNN + INDEX row + Known traps line | correcting change |
 | Production incident (optional docs) | runbooks | incidents/ postmortem | — |
 | Shortcut accepted | — | todo-debt.md (create if absent) | — |
-| Release | CHANGELOG | CHANGELOG entry, git tag | — |
+| Any commit with code changes | today's CHANGES / release-notes | append docs/CHANGES/<today>.md; docs/release-notes/<today>.md if user-visible | yes (commit gate) |
+| Likely decision (new dependency, schema/migration, infra, new top-level module) | ADRs | ADR, or "No ADR needed: <reason>" | yes |
+| Release | CHANGELOG.md marker, daily files since it | /release: CHANGELOG section + marker, release-notes/v<version>.md, optional tag | — |
+| Batch of work pushed | — | sessions/ handoff for today | next commit |
 | Session ends mid-task | — | sessions/ handoff | — |
 | Architecture or flow changes (if architecture/ exists) | architecture/, boards/*.md | Mermaid diagram; redraw affected boards (/diagram) | — |
 | Board edited by a person | the board | its .md summary and the Mermaid diagram | — |
@@ -97,8 +122,15 @@ A workaround is allowed only with an ADR or todo-debt entry explaining why the r
 ## 5. Claude Code integration
 
 - **Layer 1 — CLAUDE.md:** root file under ~150 lines with the mandatory rules block (templates/root-claude-rules.md); a module CLAUDE.md per major folder.
-- **Layer 2 — commands:** /engineering-memory:bootstrap, :debug, :decide, :feature-history, :lesson, :handoff, :audit-docs, :diagram, :recall, :reflect.
-- **Layer 3 — hooks:** Stop hook blocks "done" once when code in a module changed without a doc for that same module (its CLAUDE.md, or a feature, bug or lesson doc that names it); SessionStart hook shows the latest handoff note. Both are no-ops in repos without docs/adr/.
+- **Layer 2 — commands:** /engineering-memory:bootstrap, :debug, :decide, :feature-history, :lesson, :handoff, :audit-docs, :diagram, :recall, :reflect, :changelog, :release-notes, :release.
+- **Layer 3 — hooks:**
+  - **Stop:** blocks "done" once when code in a module changed without a doc for that same module (its CLAUDE.md, or a feature, bug or lesson doc that names it). It also asks once for an ADR when a dependency manifest, migration or schema, infra file or new top-level folder changed and no ADR did.
+  - **PreToolUse (commit gate):** blocks `git commit` with code changes but no daily changelog or release notes.
+  - **PostToolUse:** after `git push`, reminds Claude to write the handoff.
+  - **SessionStart:** shows the latest handoff. In a repo that has not adopted the standard, it offers bootstrap once.
+  - **SessionEnd:** flags or writes a missing handoff.
+  - All hooks are no-ops in repos without docs/adr/ (except the one-time bootstrap offer) and are tuned in .engineering-memory.json.
+- **Layer 4 — repo enforcement (optional, installed by bootstrap):** `.claude/settings.json` enables the plugin for every teammate. `.githooks/commit-msg` runs the same changelog check for commits made without Claude. A CI workflow runs `audit.sh` on every PR. Only CI enforces for everyone; layers 1–3 guide and gate Claude.
 - **Habits:** plan mode for investigation; /handoff before /compact; /reflect at session end; subagents for wide searches.
 - **Cost:** run on Sonnet by default; bootstrap subagents for wide searches use a cheap, fast model (Haiku); use Opus only after Sonnet has failed the same task.
 
@@ -108,7 +140,9 @@ A workaround is allowed only with an ADR or todo-debt entry explaining why the r
 |---|---|
 | PR checkbox: docs updated or "not needed because…" | every PR |
 | Commit convention `<type>(<module>): <what> — <why> [ADR-NNNN]` | every commit |
-| CI: `scripts/audit.sh` (unique ADR numbers, links resolve, Superseded ADRs name successor, INDEX matches files) | every PR |
+| CI: `scripts/audit.sh` (unique ADR numbers, links resolve, Superseded ADRs name successor, INDEX matches files, a CHANGES file for every day with code commits, no internal details in release notes) | every PR |
+| Daily changelog + release notes in the same commit as the code | every commit |
+| /engineering-memory:release (CHANGELOG.md + versioned release notes) | each release |
 | CODEOWNERS review for module and its docs | every PR |
 | /engineering-memory:audit-docs (runs audit.sh, then judgment checks) | monthly |
 | Trim CLAUDE.md files | quarterly |

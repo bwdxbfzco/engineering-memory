@@ -20,8 +20,19 @@ cd "$root" || exit 0
 changed=$( { git diff --name-only HEAD 2>/dev/null; git ls-files --others --exclude-standard 2>/dev/null; } | sort -u)
 [ -z "$changed" ] && exit 0
 
-code=$(printf '%s\n' "$changed" | grep -vE '(^docs/|\.md$|^\.claude/|^\.github/|(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|go\.sum)$)')
+. "$(cd "$(dirname "$0")" && pwd)/lib.sh"
+code=$(printf '%s\n' "$changed" | grep -vE "$EM_NOT_CODE")
 [ -z "$code" ] && exit 0
+
+# Likely design decisions: dependency manifests, migrations/schemas, infra, new top-level folders.
+# If any changed and no ADR changed, ask once whether an ADR is needed (config "adrPrompts").
+adr_hint=""
+if em_on "$(em_cfg adrPrompts true)" && ! printf '%s\n' "$changed" | grep -qE '^docs/adr/[0-9]{4}-.*\.md$'; then
+  sig=$(printf '%s\n' "$code" | grep -E '(^|/)(package\.json|go\.mod|requirements[^/]*\.txt|pyproject\.toml|Cargo\.toml|Gemfile|pom\.xml|build\.gradle(\.kts)?|composer\.json)$|(^|/)migrations?/|\.sql$|(^|/)schema\.(prisma|graphql|rb|sql)$|(^|/)Dockerfile$|docker-compose[^/]*\.ya?ml$|\.tf$')
+  newtop=$(git ls-files --others --exclude-standard --directory 2>/dev/null | grep -E '^[^/]+/$' | grep -vE '^(docs|\.claude|\.github|\.githooks|node_modules)/$')
+  sig=$(printf '%s\n%s\n' "$sig" "$newtop" | grep -v '^$' | head -5 | tr '\n' ' ')
+  [ -n "$sig" ] && adr_hint="$sig"
+fi
 
 # Module of a file: nearest parent folder that has a CLAUDE.md, else its top-level folder.
 # Files at the repo root belong to module "." (root).
@@ -61,10 +72,14 @@ for m in $(printf '%s\n' "$code" | while IFS= read -r f; do module_of "$f"; done
   missing="$missing $m"
 done
 
+reason=""
 if [ -n "$missing" ]; then
   mods=$(printf '%s' "$missing" | sed 's/^ //; s/ /, /g; s/^\.$/repo root/')
-  cat <<JSON
-{"decision":"block","reason":"Engineering memory check: code changed in module(s) [$mods] but none of that module's docs were updated (its CLAUDE.md, or an ADR/feature/bug/lesson doc that names the module). Docs for other modules do not count. If this changed logic, data model, flow or fixed a bug: update the ADR / feature Evolution / bug record / lesson / module CLAUDE.md as the engineering-memory skill requires, and docs/INDEX.md. If it was trivial (formatting, rename, config), reply with 'No doc update needed: <reason>'."}
-JSON
+  reason="Engineering memory check: code changed in module(s) [$mods] but none of that module's docs were updated (its CLAUDE.md, or an ADR/feature/bug/lesson doc that names the module). Docs for other modules do not count. If this changed logic, data model, flow or fixed a bug: update the ADR / feature Evolution / bug record / lesson / module CLAUDE.md as the engineering-memory skill requires, and docs/INDEX.md. If it was trivial (formatting, rename, config), reply with 'No doc update needed: <reason>'."
 fi
+if [ -n "$adr_hint" ]; then
+  adr_hint=$(printf '%s' "$adr_hint" | sed 's/ $//; s/"/\\"/g')
+  reason="${reason:+$reason }Possible design decision: [$adr_hint] changed (dependencies, schema/migrations, infra or a new top-level folder) and no ADR was written. If this adds or replaces a dependency, changes the data model or introduces a module, record it with /engineering-memory:decide; otherwise reply 'No ADR needed: <reason>'."
+fi
+[ -n "$reason" ] && printf '{"decision":"block","reason":"%s"}\n' "$reason"
 exit 0

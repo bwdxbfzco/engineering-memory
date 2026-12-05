@@ -8,5 +8,6 @@ This repo follows docs/ENGINEERING-STANDARD.md (engineering-memory plugin).
 - Past-iteration questions: feature Evolution → ADRs → git log -L / git show <tag>:<file>.
 - Never delete docs content; never invent reasons ("Reason unknown, confirm with team").
 - Docs ship in the same commit. Commit: <type>(<module>): <what> — <why> [ADR-NNNN].
-- Before ending a long session: /engineering-memory:handoff.
+- Every commit with code changes also appends today's docs/CHANGES/YYYY-MM-DD.md (developer changelog) and, for user-visible changes, docs/release-notes/YYYY-MM-DD.md (plain-language notes). Releases: /engineering-memory:release.
+- After pushing a batch of work, and before ending a long session: /engineering-memory:handoff.
 - Diagrams (optional): Mermaid in docs is the source of truth; tldraw boards live in docs/architecture/boards/ with .svg + .md summary (/engineering-memory:diagram). Export only with --local.
