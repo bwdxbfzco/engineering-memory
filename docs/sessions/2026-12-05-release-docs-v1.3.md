@@ -30,11 +30,12 @@ Add industry-standard per-day release notes (`docs/release-notes/YYYY-MM-DD.md`)
 - Docs: `docs/CHANGES/2026-12-05.md`, `docs/release-notes/2026-12-05.md`, this file.
 
 ## In progress
-- Branch `feat/v1.3`, cut from `origin/main` (`d69e26a`, the v1.2.0 merge). **Not committed or pushed yet.** Waiting for the user's go-ahead.
+- Branch `feat/v1.3`, cut from `origin/main` (`d69e26a`, the v1.2.0 merge). Committed as `d2183b0` and pushed with the `bwdxbfzco` token for that one command; the active gh account is still `tirpitz0509`.
+- **PR #2:** https://github.com/bwdxbfzco/engineering-memory/pull/2, waiting for review.
 - Still untracked and not mine: `engineering-memory-improvements.md` (the auditor's notes) and `docs/sessions/2026-11-30-auto-handoff-opt-in-guard.md` (previous handoff).
 
 ## Next steps
-1. With the user's OK: commit on `feat/v1.3` as `feat: v1.3.0 daily changelog, release notes, commit gate and team enforcement`, push, and open a PR to `main`. The push needs the `bwdxbfzco` gh account (see the 2026-11-30 handoff).
+1. Review and merge PR #2.
 2. Live test: load the branch with `claude --plugin-dir` on a scratch clone and check that a real `git commit` by Claude is blocked and then passes after `/changelog` and `/release-notes`. The tests only feed the hook JSON on stdin; they don't run a real Claude session.
 3. After merging: tag `v1.3.0`, run `/plugin marketplace update engineering-memory-marketplace`, and run `/engineering-memory:bootstrap` (upgrade mode) in repos already on v1.2.
 
